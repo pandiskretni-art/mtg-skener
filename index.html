@@ -146,7 +146,8 @@ async function loadNames(){
     }catch(e){if(!c)throw e}
   }
   const seen=new Set();
-  for(const full of c.d)for(const part of full.split(' // ')){
+  const two=n=>n.includes(' // ');
+  for(const full of [...c.d.filter(n=>!two(n)),...c.d.filter(two)])for(const part of full.split(' // ')){
     const key=norm(part);if(!key||seen.has(key))continue;seen.add(key);
     const i=index.push({full,key})-1,g=tri(key);index[i].n=g.size;
     for(const x of g){if(!grams.has(x))grams.set(x,[]);grams.get(x).push(i)}
@@ -183,7 +184,7 @@ const cache=new Map();
 async function fetchPrints(name){
   if(cache.has(name))return cache.get(name);
   let url=API+'/cards/search?unique=prints&order=released&q='+encodeURIComponent('!"'+name+'" game:paper'),out=[],pages=0;
-  while(url&&pages++<5){const d=await api(url);if(!d)break;out.push(...d.data);url=d.has_more?d.next_page:null}
+  while(url&&pages++<5){const d=await api(url);if(!d)break;out.push(...d.data.filter(p=>p.name===name));url=d.has_more?d.next_page:null}
   if(out.length)cache.set(name,out);
   return out;
 }
