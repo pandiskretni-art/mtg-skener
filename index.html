@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skener cen karet Magic</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171a);--ink:light-dark(#15171a,#f3f3f0);--soft:light-dark(#5a5f66,#a9afb7);--line:light-dark(#d6d9dd,#3a3f45);--tag:#ff5a1f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:16px;display:grid;gap:24px;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+h1{font-size:26px;line-height:1.1;margin:0 0 12px;font-weight:800}
+h2{font-size:18px;margin:0 0 8px}
+p{margin:0 0 8px}.soft{color:var(--soft);font-size:14px}
+button,select,input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 14px;max-width:100%}
+button{cursor:pointer;font-weight:600}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--tag);border-color:var(--tag);color:#15171a}
+:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+#stage{position:relative;background:#15171a;color:#fff;border-radius:8px;overflow:hidden;aspect-ratio:16/9;margin:auto}
+video{width:100%;height:100%;display:block}
+#intro{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:20px;gap:10px}
+#guide{position:absolute;border:3px solid #fff;border-radius:4.5% / 3.2%;box-shadow:0 0 0 2000px #0007}
+#guide.ok{border-color:var(--tag)}
+#guide i{position:absolute;left:5%;right:5%;top:3%;height:9%;border:2px dashed #fffc;border-radius:4px}
+#tag{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);background:var(--tag);color:#15171a;padding:8px 14px;border-radius:6px;line-height:1.15}
+#tag b{display:block;font-size:clamp(28px,5vw,48px);font-weight:800}
+#tag span{font-weight:600}
+#status{min-height:24px;margin-top:10px}
+#card{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;margin-bottom:8px}
+#card img{width:100%;border-radius:5px}
+#price{font-size:34px;font-weight:800;line-height:1.1}
+section+section{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+label{display:block}label.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px}
+.chk input{min-height:0;width:20px;height:20px}
+#edition{width:100%}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+li button{padding:0}
+#total{font-size:20px;font-weight:800;margin-top:10px}
+[hidden]{display:none!important}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);padding:10px}h1{font-size:20px;margin-bottom:8px}#stage{min-height:0}#tag{left:8px;bottom:8px;padding:6px 10px}#tag b{font-size:32px}}
+#stage:has(#intro:not([hidden])){min-height:230px}
+</style>
+</head>
+<body>
+<main>
+<div>
+  <h1>Skener cen karet Magic</h1>
+  <div id="stage">
+    <video id="video" playsinline muted></video>
+    <div id="guide" hidden><i></i></div>
+    <div id="tag" hidden aria-live="polite"><span id="tagName"></span><b id="tagPrice"></b><span id="tagNote"></span></div>
+    <div id="intro"><p>Vložte kartu do rámečku tak, aby její název ležel v čárkovaném pruhu.</p><button class="main" id="start">Zapnout kameru</button></div>
+  </div>
+  <div id="status" role="status">Kamera je vypnutá.</div>
+  <div class="row">
+    <select id="cams" aria-label="Kamera" hidden></select>
+    <button id="torch" hidden>Světlo</button>
+    <button id="pause" hidden>Pozastavit</button>
+  </div>
+  <form class="row" id="manual">
+    <input id="q" list="names" placeholder="Nebo napište anglický název" aria-label="Název karty" style="flex:1" autocomplete="off">
+    <datalist id="names"></datalist>
+    <button>Najít</button>
+  </form>
+</div>
+<div>
+  <section>
+    <p class="soft" id="empty">Tady se objeví rozpoznaná karta, její cena a výběr edice.</p>
+    <div id="result" hidden>
+      <div id="card"><img id="img" alt=""><div><h2 id="name"></h2><div id="price"></div><p class="soft" id="range"></p><a id="link" target="_blank" rel="noopener">Ověřit na Cardmarketu</a></div></div>
+      <label class="soft" for="edition" id="edLabel">Edice</label>
+      <select id="edition"></select>
+      <div class="row"><label class="chk"><input type="checkbox" id="foil"> Foil</label><button class="main" id="add">Přidat do seznamu</button></div>
+    </div>
+  </section>
+  <section>
+    <h2>Můj seznam</h2>
+    <ul id="list"></ul>
+    <div id="total"></div>
+    <div class="row"><button id="copy">Kopírovat</button><button id="undo" hidden>Vrátit smazané</button></div>
+  </section>
+  <section class="soft">
+    <label for="rate">Kurz: Kč za 1 €</label>
+    <input id="rate" inputmode="decimal" style="width:120px">
+    <p id="rateNote"></p>
+    <p>Ceny a obrázky pocházejí ze Scryfallu, ceny se tam mění jednou denně. Jde o orientační hodnotu bez poštovného a bez ohledu na stav karty. Obraz z kamery neopouští toto zařízení. Neoficiální nástroj, není spojený s Wizards of the Coast.</p>
+  </section>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), API='https://api.scryfall.com', DAY=864e5;
+const store={get(k){try{return JSON.parse(localStorage.getItem('mtg-'+k))}catch{return null}},set(k,v){try{localStorage.setItem('mtg-'+k,JSON.stringify(v))}catch{}}};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const status=t=>{$('status').textContent=t};
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/æ/g,'ae').replace(/[^a-z0-9]+/g,' ').trim();
+
+// Scryfall allows 2 requests per second on search, so requests queue 550 ms apart.
+let queue=Promise.resolve();
+function api(url){
+  const job=queue.then(async()=>{
+    let r=await fetch(url);
+    if(r.status===429){status('Databáze karet hlásí mnoho dotazů, za 30 s to zkusím znovu.');await wait(30000);r=await fetch(url)}
+    if(r.status===404)return null;
+    if(!r.ok)throw Error('HTTP '+r.status);
+    return r.json();
+  });
+  queue=job.catch(()=>{}).then(()=>wait(550));
+  return job;
+}
+
+let rates=store.get('rates');
+function showRate(){
+  $('rate').value=rates?rates.eur.toFixed(2).replace('.',','):'';
+  $('rateNote').textContent=!rates?'Kurz se nepodařilo načíst. Zadejte ho ručně, do té doby jsou ceny v eurech.':rates.manual?'Ručně zadaný kurz pro tuto návštěvu.':'Kurz z '+rates.date.split('-').reverse().map(Number).join('. ')+' (Frankfurter).';
+}
+async function loadRates(){
+  try{
+    const r=await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=CZK,USD');
+    if(!r.ok)throw 0;
+    const d=await r.json();
+    rates={eur:d.rates.CZK,usd:d.rates.CZK/d.rates.USD,date:d.date};store.set('rates',rates);
+  }catch{}
+  showRate();render();renderList();
+}
+$('rate').onchange=()=>{
+  const v=parseFloat($('rate').value.replace(',','.'));
+  if(v>0){rates={eur:v,usd:rates?.usd?rates.usd*v/rates.eur:0,date:'',manual:true};}
+  showRate();render();renderList();
+};
+
+// Name index: trigram lookup, then fuzzy alignment of each candidate inside the OCR text.
+let index=[],grams=new Map();
+const tri=s=>{const p=' '+s+' ',o=new Set();for(let i=0;i<p.length-2;i++)o.add(p.slice(i,i+3));return o};
+async function loadNames(){
+  let c=store.get('names');
+  if(!c||Date.now()-c.t>7*DAY){
+    try{
+      const d=await api(API+'/catalog/card-names');
+      if(!d)throw Error('catalog');
+      c={t:Date.now(),d:d.data.filter(n=>!n.startsWith('A-'))};store.set('names',c);
+    }catch(e){if(!c)throw e}
+  }
+  const seen=new Set();
+  for(const full of c.d)for(const part of full.split(' // ')){
+    const key=norm(part);if(!key||seen.has(key))continue;seen.add(key);
+    const i=index.push({full,key})-1,g=tri(key);index[i].n=g.size;
+    for(const x of g){if(!grams.has(x))grams.set(x,[]);grams.get(x).push(i)}
+  }
+}
+function align(name,text){
+  let prev=new Array(text.length+1).fill(0);
+  for(let i=1;i<=name.length;i++){
+    const cur=[i];
+    for(let j=1;j<=text.length;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(name[i-1]===text[j-1]?0:1));
+    prev=cur;
+  }
+  return 1-Math.min(...prev)/name.length;
+}
+function match(raw){
+  let best=null;
+  for(const line of raw.split('\n')){
+    const text=norm(line);if(text.length<3)continue;
+    const hits=new Map();
+    for(const g of tri(text))for(const i of grams.get(g)||[])hits.set(i,(hits.get(i)||0)+1);
+    const top=[...hits].map(([i,h])=>[i,h/index[i].n+h/60]).sort((a,b)=>b[1]-a[1]).slice(0,60);
+    for(const [i] of top){
+      const e=index[i],sim=align(e.key,text);
+      if(e.key.length<6&&sim<1)continue;
+      const extra=Math.max(0,text.length-e.key.length)/text.length,score=sim-.3*extra;
+      if(sim>=.75&&score>=.62&&(!best||score>best.score))best={full:e.full,score};
+    }
+  }
+  return best;
+}
+
+let card=null,seq=0;
+const cache=new Map();
+async function fetchPrints(name){
+  if(cache.has(name))return cache.get(name);
+  let url=API+'/cards/search?unique=prints&order=released&q='+encodeURIComponent('!"'+name+'" game:paper'),out=[],pages=0;
+  while(url&&pages++<5){const d=await api(url);if(!d)break;out.push(...d.data);url=d.has_more?d.next_page:null}
+  if(out.length)cache.set(name,out);
+  return out;
+}
+async function openCard(name){
+  const my=++seq;status('Hledám cenu: '+name);
+  try{
+    const prints=await fetchPrints(name);
+    if(my!==seq)return;
+    if(!prints.length){status('Kartu '+name+' databáze v papírové podobě nezná.');return}
+    card={name,prints,pick:-1,how:'',tries:0};
+    const s=$('edition');s.replaceChildren(new Option('Neurčena (nejnižší cena)','-1'));
+    prints.forEach((p,i)=>s.add(new Option(p.set_name+' · '+p.set.toUpperCase()+' '+p.collector_number+' · '+p.released_at.slice(0,4),i)));
+    if(prints.length===1){card.pick=0;card.how='jediná edice'}
+    $('foil').checked=false;render();status('Rozpoznáno: '+name);
+  }catch{if(my===seq){status('Cenu se nepodařilo načíst. Zkontrolujte připojení k internetu.');lastSeen='';shown=''}}
+}
+function value(p,foil){
+  const e=parseFloat(foil?p.prices.eur_foil:p.prices.eur);if(e>0)return rates?e*rates.eur:e;
+  const u=parseFloat(foil?p.prices.usd_foil:p.prices.usd);if(u>0&&rates?.usd)return u*rates.usd;
+  return null;
+}
+const money=v=>v==null?'cena není známa':new Intl.NumberFormat('cs-CZ',{style:'currency',currency:rates?'CZK':'EUR',maximumFractionDigits:!rates?2:v<10?1:0,minimumFractionDigits:0}).format(v);
+function current(){
+  const foil=$('foil').checked,all=card.prints.map(p=>value(p,foil)),known=all.filter(v=>v!=null);
+  const min=known.length?Math.min(...known):null,max=known.length?Math.max(...known):null;
+  const i=card.pick>=0?card.pick:min==null?0:all.indexOf(min);
+  return{p:card.prints[i],v:card.pick>=0?all[i]:min,min,max,foil,sure:card.pick>=0};
+}
+function render(){
+  if(!card)return;
+  const c=current(),txt=c.v==null?money(null):(c.sure?'':'od ')+money(c.v);
+  $('empty').hidden=true;$('result').hidden=false;$('tag').hidden=!stream;
+  $('tagName').textContent=$('name').textContent=card.name;
+  $('tagPrice').textContent=$('price').textContent=txt;
+  $('tagNote').textContent=c.sure?c.p.set_name+(c.foil?' · foil':''):'edice neurčena'+(c.foil?' · foil':'');
+  $('range').textContent=c.min==null?'':card.prints.length>1?'Všechny edice: '+money(c.min)+' až '+money(c.max):'';
+  $('edLabel').textContent=card.how?'Edice ('+card.how+')':'Edice: cena na ní hodně závisí';
+  $('edition').value=card.pick;
+  const src=c.p.image_uris?.small||c.p.card_faces?.[0]?.image_uris?.small||'';
+  if(src){if($('img').getAttribute('src')!==src)$('img').src=src}else $('img').removeAttribute('src');
+  $('img').alt=src?card.name:'';
+  $('link').href='https://www.cardmarket.com/en/Magic/Products/Search?searchString='+encodeURIComponent(card.name.split(' // ')[0]);
+}
+$('edition').onchange=e=>{card.pick=+e.target.value;card.how=card.pick<0?'':'vybráno ručně';card.tries=99;render()};
+$('foil').onchange=render;
+$('manual').onsubmit=e=>{
+  e.preventDefault();const m=index.find(x=>x.key===norm($('q').value))||match($('q').value);
+  if(m){shown=m.full;openCard(m.full)}else status(index.length?'Takový název jsem nenašel.':'Seznam karet ještě není načtený.');
+};
+$('q').oninput=()=>{
+  const k=norm($('q').value);
+  $('names').replaceChildren(...(k.length<2?[]:index.filter(x=>x.key.startsWith(k)).slice(0,12).map(x=>new Option(x.full))));
+};
+
+let list=store.get('list')||[],removed=null;
+function lineValue(x){return x.prices?value(x,x.foil):null}
+function renderList(){
+  $('list').replaceChildren(...list.map((x,i)=>{
+    const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b'),d=document.createElement('button');
+    a.textContent=x.name+' ('+x.ed+(x.foil?', foil':'')+')';b.textContent=money(lineValue(x));
+    d.textContent='×';d.setAttribute('aria-label','Odebrat '+x.name);
+    d.onclick=()=>{removed=[i,list.splice(i,1)[0]];$('undo').hidden=false;save()};
+    li.append(a,b,d);return li;
+  }));
+  const sum=list.reduce((s,x)=>s+(lineValue(x)||0),0);
+  $('total').textContent=list.length?'Celkem '+money(sum)+' · karet: '+list.length:'Zatím prázdný.';
+  $('copy').disabled=!list.length;
+}
+function save(){store.set('list',list);renderList()}
+$('undo').onclick=()=>{list.splice(removed[0],0,removed[1]);$('undo').hidden=true;save()};
+$('add').onclick=()=>{
+  const c=current();
+  list.unshift({name:card.name,ed:c.sure?c.p.set.toUpperCase()+' '+c.p.collector_number:'nejlevnější edice',foil:c.foil,prices:c.p.prices});save();
+};
+$('copy').onclick=async()=>{
+  const t=list.map(x=>[x.name,x.ed,x.foil?'foil':'',money(lineValue(x))].join('\t')).join('\n')+'\n'+$('total').textContent;
+  try{await navigator.clipboard.writeText(t);$('copy').textContent='Zkopírováno'}catch{$('copy').textContent='Kopírování se nepovedlo'}
+  setTimeout(()=>$('copy').textContent='Kopírovat',1800);
+};
+
+let stream=null,worker=null,paused=false,box=null,shown='',lastSeen='',band=0,looping=false;
+const video=$('video'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+function layout(){
+  const w=video.videoWidth,h=video.videoHeight;if(!w)return;
+  let bh=h*.92,bw=bh*63/88;if(bw>w*.92){bw=w*.92;bh=bw*88/63}
+  box={x:(w-bw)/2,y:(h-bh)/2,w:bw,h:bh};
+  const st=$('stage').style,g=$('guide').style;
+  st.aspectRatio=w+'/'+h;st.width='min(100%,'+(75*w/h)+'vh)';
+  g.left=box.x/w*100+'%';g.top=box.y/h*100+'%';g.width=bw/w*100+'%';g.height=bh/h*100+'%';
+  $('guide').hidden=false;
+}
+video.onresize=layout;
+function grab(x,y,w,h,outH){
+  const sw=box.w*w,sh=box.h*h,k=outH/sh;
+  cv.width=Math.round(sw*k)+40;cv.height=outH+40;
+  cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
+  cx.imageSmoothingQuality='high';
+  cx.drawImage(video,box.x+box.w*x,box.y+box.h*y,sw,sh,20,20,cv.width-40,outH);
+  const im=cx.getImageData(20,20,cv.width-40,outH),d=im.data,hist=new Uint32Array(256),n=d.length/4;
+  for(let i=0;i<d.length;i+=4){const v=d[i]*.3+d[i+1]*.59+d[i+2]*.11|0;d[i]=v;hist[v]++}
+  const pct=q=>{let s=0;for(let i=0;i<256;i++){s+=hist[i];if(s>=n*q)return i}return 255};
+  const lo=pct(.02),hi=pct(.98),inv=pct(.5)<(lo+hi)/2,r=Math.max(20,hi-lo);
+  for(let i=0;i<d.length;i+=4){let v=Math.max(0,Math.min(255,(d[i]-lo)/r*255));if(inv)v=255-v;d[i]=d[i+1]=d[i+2]=v}
+  cx.putImageData(im,20,20);return cv;
+}
+async function read(psm,...area){
+  await worker.setParameters({tessedit_pageseg_mode:psm});
+  return (await worker.recognize(grab(...area))).data.text;
+}
+async function findEdition(){
+  const c=card;if(!c||c.pick>=0||c.tries>7)return;c.tries++;
+  const t=(await read('6',.03,.915,.45,.07,150)).toUpperCase();
+  if(c!==card||c.pick>=0||c.tries===99)return;
+  const words=t.split(/[^A-Z0-9]+/),nums=new Set(words.map(w=>w.replace(/^[A-Z]?0*/,'')));
+  const ok=c.prints.map((p,i)=>i).filter(i=>words.includes(c.prints[i].set.toUpperCase())&&nums.has(c.prints[i].collector_number.toUpperCase()));
+  if(ok.length===1){c.pick=ok[0];c.how='přečteno z karty';render()}
+}
+const bands=[[.03,.095],[.01,.085],[.05,.095]];
+async function loop(){
+  if(looping)return;looping=true;
+  let misses=0;
+  while(stream){
+    if(paused||document.hidden||!box){await wait(250);continue}
+    try{
+      const [y,h]=bands[band],m=match(await read('7',.05,y,.78,h,80));
+      if(paused)continue;
+      $('guide').className=m?'ok':'';
+      if(m){
+        misses=0;
+        if(m.full!==shown&&(m.score>.92||m.full===lastSeen)){shown=m.full;await openCard(m.full)}
+        lastSeen=m.full;
+        if(card&&card.name===m.full)await findEdition();
+      }else{
+        band=(band+1)%bands.length;
+        if(++misses===8)status('Název zatím nečtu. Přibližte kartu k rámečku, srovnejte ji a omezte odlesky.');
+      }
+    }catch(e){console.error(e);await wait(1000)}
+    await wait(120);
+  }
+  looping=false;
+}
+async function keepAwake(){try{await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream){keepAwake();if(!paused)video.play().catch(()=>{})}});
+async function openCamera(id){
+  stream?.getTracks().forEach(t=>t.stop());
+  const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:1920},height:{ideal:1080},...(id?{deviceId:{exact:id}}:{facingMode:{ideal:'environment'}})}});
+  stream=s;video.srcObject=s;await video.play();layout();
+  const t=s.getVideoTracks()[0],cap=t.getCapabilities?.()||{};
+  if(cap.focusMode?.includes('continuous'))t.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+  t.onended=()=>{if(stream!==s)return;stream=null;$('guide').hidden=$('tag').hidden=$('pause').hidden=$('torch').hidden=true;$('intro').hidden=false;$('start').disabled=false;status('Kamera se vypnula. Zapněte ji znovu.')};
+  keepAwake();
+  let on=false;$('torch').hidden=!cap.torch;
+  $('torch').onclick=()=>t.applyConstraints({advanced:[{torch:on=!on}]}).catch(()=>{});
+  const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'),cur=t.getSettings().deviceId;
+  $('cams').replaceChildren(...devs.map((d,i)=>new Option(d.label||'Kamera '+(i+1),d.deviceId,false,d.deviceId===cur)));
+  $('cams').hidden=devs.length<2;
+}
+$('cams').onchange=e=>openCamera(e.target.value).catch(()=>status('Tuto kameru se nepodařilo zapnout.'));
+$('pause').onclick=()=>{paused=!paused;paused?video.pause():video.play();$('pause').textContent=paused?'Pokračovat':'Pozastavit';status(paused?'Pozastaveno.':'Skenuji.')};
+$('start').onclick=async()=>{
+  $('start').disabled=true;
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw{name:'Insecure'};
+    status('Čekám na povolení kamery.');await openCamera();
+  }catch(e){
+    $('start').disabled=false;
+    status({NotAllowedError:'Kamera je zakázaná. Povolte ji u adresy stránky a zkuste to znovu.',NotFoundError:'Nenašel jsem žádnou kameru.',NotReadableError:'Kameru právě používá jiný program. Zavřete ho a zkuste to znovu.',Insecure:'Prohlížeč tu kameru nepovolí. Na telefonu musí být stránka na adrese https://.'}[e.name]||'Kameru se nepodařilo zapnout.');return;
+  }
+  $('intro').hidden=true;$('pause').hidden=false;
+  try{
+    status('Načítám rozpoznávání textu a seznam karet, poprvé to chvíli trvá.');
+    await ready;
+    if(!index.length)await loadNames();
+    worker??=await Tesseract.createWorker('eng');
+    status('Skenuji. Vložte kartu do rámečku.');loop();
+  }catch(e){
+    console.error(e);status('Potřebná data se nepodařilo stáhnout. Zkontrolujte internet a zkuste to znovu.');
+    stream.getTracks().forEach(t=>t.stop());stream=null;$('guide').hidden=true;$('intro').hidden=false;$('pause').hidden=true;$('start').disabled=false;
+  }
+};
+showRate();renderList();loadRates();
+const ready=loadNames().catch(()=>{});
+}
+</script>
+</body>
+</html>
